@@ -1,0 +1,6 @@
+#!/bin/bash
+# The parser of Scheme+ for s7 : sweet-infix2prefix4s7 [--verbose] [--prefix] [-I directory] program+.scm > program.scm
+# It runs lib/sweet-infix2prefix4s7.scm (made by make) with the s7 of the last make (.s7) , or the one of $S7
+export SCHEME_PLUS_S7_HOME=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+[ -f "$SCHEME_PLUS_S7_HOME/lib/sweet-infix2prefix4s7.scm" ] || { echo "sweet-infix2prefix4s7 : run make in $SCHEME_PLUS_S7_HOME before" >&2; exit 1; }
+exec "$SCHEME_PLUS_S7_HOME/s7+" "$SCHEME_PLUS_S7_HOME/lib/sweet-infix2prefix4s7.scm" "$@" < /dev/null

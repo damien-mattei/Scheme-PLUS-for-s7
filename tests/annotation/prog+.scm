@@ -1,0 +1,26 @@
+;; the type annotation in s7 : the values , the types , the names of s7 that the program , or a library that it imports ,
+;; defines again. s7 (expected.txt) : the annotation writes the generic operations of s7 (flo:* is the generic *) : a
+;; wrong type is not an error , as in Guile ((f 2 3.0) is 9.0 , (g 1.5) 3.25 , (h 1.0 2.0) 4.0) ; (* 2.0 0) is 0.0 (R7RS
+;; allows it ; MIT Scheme : 0) ; s7 writes 9.0 (MIT Scheme : 9.)
+(import (except (scheme base) max quotient) (scheme write) (scheme inexact) (except (Scheme+) ·) (my lib))
+ANNOTATION-ON
+(define (show . l) (for-each (lambda (x) (write x) (display " ")) l) (newline))
+(define (f x y) (type flonum? x y) {x * y + (max 1 2)})
+(define (g i) (type fixnum? i) {i * i + 1})
+(define (h x i) (type flonum? x) (type fixnum? i) {x * i + i / x})
+(define (cmp x i) (type flonum? x) (type fixnum? i) (list {x < i} {i < x} {x ≠ i} {x = i}))
+(define (err thunk) (call/cc (lambda (k) (with-exception-handler (lambda (e) (k 'error)) thunk))))
+(show (f 2.0 3.0) (g 5) (g 4611686018427387904) (h 2.0 3) (h 2.0 0) (cmp 1.5 2) (cmp 9007199254740992.0 9007199254740993))
+(show (max 10 20) (quotient "7" 2) (twice 4))
+(show (err (lambda () (f 2 3.0))) (err (lambda () (g 1.5))) (err (lambda () (h 1.0 2.0))))
+(define (car x) (list 'mine x))
+(show (car 5))
+(define (add-lists a b) (map + a b))
+(overload-operator + (list?) add-lists (list? list?))
+(define (plus a b) {a + b})
+(show (plus '(1 2) '(3 4)) (plus 1 2) {'(1 2) + '(10 20)})
+(define vector-ref (lambda (v i) (list 'vr i)))
+(show (vector-ref #(1 2) 1))
+(define (k l) (type flonum? l) {(sqrt l) + (exp 0.0) - (abs {- l}) + (min l 2.0) + (round 2.5) + (atan 0.0 1.0)})
+(show (k 4.0))
+(show {'(1 2) · '(3 4)} {3 · 4} (sum-below 5) (squares 4))

@@ -1,0 +1,94 @@
+;; Translated from Scheme+ for Gauche (bitwise.sld) for s7.
+;; Translated from Scheme+ for CHICKEN (bitwise.scm) for MIT Scheme.
+;; Translated from Scheme+ for Racket (bitwise.rkt) for Guile.
+
+;; This file is part of Scheme+
+
+;; Copyright 2024-2025 Damien MATTEI
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+(define-library (Scheme+ bitwise)
+
+  (import
+	(scheme base)
+	(scheme case-lambda)
+	(scheme char)
+	(scheme complex)
+	(scheme cxr)
+	(scheme eval)
+	(scheme file)
+	(scheme inexact)
+	(scheme lazy)
+	(scheme process-context)
+	(scheme read)
+	(scheme write)
+	(Scheme+ s7-compat)
+	(only (Scheme+ s7-names)
+	      arithmetic-shift bitwise-and bitwise-ior bitwise-not bitwise-xor))
+
+  (export
+	<<
+	>>
+	&
+	∣
+	^
+	~)
+
+  (begin
+
+
+
+
+  
+
+
+(define (<< x n)
+  (arithmetic-shift x n))
+
+(define (>> x n)
+  (arithmetic-shift x (- n)))
+
+(define & bitwise-and)
+(define ∣ bitwise-ior) ;; this is U+2223  because vertical line is reserved in Racket
+(define ^ bitwise-xor)
+
+(define ~ bitwise-not) 
+
+
+
+
+ ; end library
+
+;; > {1 & 1 ^ 1 ∣ (~ 1)}
+;; (∣ (^ (& 1 1) 1) (~ 1))
+;; -2
+
+
+;; > (~ 1)
+
+
+;; (~ 1)
+;; -2
+
+
+;; > (bitwise-not 1)
+
+
+;; (bitwise-not 1)
+;; -2
+
+  ) ; end begin
+) ; end library

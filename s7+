@@ -1,0 +1,9 @@
+#!/bin/bash
+# Runs a program converted by Scheme+ for s7 : s7+ program.scm [arguments]
+# (s7 program.scm runs it too , without arguments ; s7+ takes away the two lines that s7 writes on the standard error at each start ,
+# and an error gives the exit code 1). s7 is the one of the last make (.s7) , or the one of $S7
+D=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+S=${S7:-$(cat "$D/.s7" 2>/dev/null)}
+[ $# = 0 ] && { echo "usage : s7+ program.scm [arguments]" >&2; exit 2; }
+SCHEME_PLUS_S7_ARGUMENTS=$(printf '%s\n' "$@"; echo .); export SCHEME_PLUS_S7_ARGUMENTS=${SCHEME_PLUS_S7_ARGUMENTS%.}
+{ "${S:-s7}" "$D/tools/run.scm" 2>&1 >&3 3>&- | sed -u 1,2d >&2; exit "${PIPESTATUS[0]}"; } 3>&1
