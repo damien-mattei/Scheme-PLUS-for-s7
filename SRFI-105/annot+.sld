@@ -498,6 +498,15 @@
                (kinds-of-operands (map kind (cdr index))))
               (else (kind-by-type index))))
       (and (pair? indexes) (not (memq ': indexes)) (kinds-of-operands (map kind indexes))))
+    (define (natural-stays? declared var value ovrld-ht ovrld-ht-n-ary ovrld-ht-proc annot-ht-lst)
+      (and (symbol? var)
+           (eq? declared 'natural-fixnum?)
+           (eq? (indexes-kind (list '$bracket-apply$ var value)
+                              ovrld-ht
+                              ovrld-ht-n-ary
+                              ovrld-ht-proc
+                              annot-ht-lst)
+                'natural)))
     (define (multi-indexes-type s ovrld-ht ovrld-ht-n-ary ovrld-ht-proc annot-ht-lst)
       (define indexes (parse-square-brackets-arguments-lister-syntax (cddr s) '()))
       (and (pair? indexes)
@@ -1802,12 +1811,23 @@
                     (map-in-order (λ (L) (map-in-order (λ (x tip) (update-type tip x annot-ht)) L RmostHS-type))
                                   LHS)
                     (map-in-order (λ (x)
-                                      (unless (overloaded-square-brackets-access?
-                                                x
-                                                ovrld-ht
-                                                ovrld-ht-n-ary
-                                                ovrld-ht-proc
-                                                annot-ht-lst)
+                                      (unless (or (overloaded-square-brackets-access?
+                                                    x
+                                                    ovrld-ht
+                                                    ovrld-ht-n-ary
+                                                    ovrld-ht-proc
+                                                    annot-ht-lst)
+                                                  (natural-stays? (find-type x
+                                                                             ovrld-ht
+                                                                             ovrld-ht-n-ary
+                                                                             ovrld-ht-proc
+                                                                             annot-ht-lst)
+                                                                  x
+                                                                  RmostHS
+                                                                  ovrld-ht
+                                                                  ovrld-ht-n-ary
+                                                                  ovrld-ht-proc
+                                                                  annot-ht-lst))
                                         (update-type RmostHS-type x annot-ht)))
                                   LHS)))
               (<+ proc proc/mac)
@@ -1841,7 +1861,17 @@
                 (if (multiple-values-type? RmostHS-type LHS)
                     (map-in-order (λ (L) (map-in-order (λ (x tip) (update-type tip x annot-ht)) L RmostHS-type))
                                   LHS)
-                    (map-in-order (λ (x) (update-type RmostHS-type x annot-ht)) LHS)))
+                    (map-in-order (λ (x)
+                                      (unless (natural-stays? (and (hash-table-exists? annot-ht x)
+                                                                   ($bracket-apply$ annot-ht x))
+                                                              x
+                                                              RmostHS
+                                                              ovrld-ht
+                                                              ovrld-ht-n-ary
+                                                              ovrld-ht-proc
+                                                              annot-ht-lst)
+                                        (update-type RmostHS-type x annot-ht)))
+                                  LHS)))
               (unless (and RmostHS-type (not (eq? RmostHS-type 'sexpr)))
                 (mark-local-definitions! (lhs-symbols LHS) annot-ht))
               (:= argus (recall-annot argus ovrld-ht ovrld-ht-n-ary ovrld-ht-proc annot-ht-lst))

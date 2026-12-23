@@ -3,3 +3,4 @@
 /lib/
 parsed_files_directory/
 output_files_directory/
+examples/benchmarks/r7rs/.bench/
