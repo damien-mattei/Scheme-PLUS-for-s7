@@ -183,7 +183,8 @@
 ;; to 1.3 times faster. A loop is (let name (binding ...) (if test then else)) , where one branch is the exit , that only assigns
 ;; variables , and the other one calls the loop in tail positions.
 ;;  - x:dead-stores : an assignment of the exit to a variable that is not used any more is taken away ;
-;;  - x:direct-loops : the exit gives the value of its only variable ; (if (not c) a b) is written (if c b a)
+;;  - x:direct-loops : the exit gives the value of its only variable ; (if (not c) a b) is written (if c b a) ;
+;;  - x:when-loop : a loop without result is written with when
 
 (define (x:loop-exit x) ; (exit . other branch) of a loop , or #f
   (and (pair? x) (eq? (car x) 'let) (pair? (cdr x)) (symbol? (cadr x)) (not (null? (cadr x))) (= (length x) 4)
@@ -250,10 +251,26 @@
 	       (list 'if (cadadr x) (cadddr x) (caddr x))
 	       x))
 	  ((let)
-	   (if (and (pair? (cdr x)) (pair? (cadr x)) (null? (cdadr x)) (pair? (cddr x)))
-	       (if (null? (cdddr x)) (x:first-call x assigned) (x:direct-loop x))
-	       x))
+	   (cond ((and (pair? (cdr x)) (pair? (cadr x)) (null? (cdadr x)) (pair? (cddr x)))
+		  (if (null? (cdddr x)) (x:first-call x assigned) (x:direct-loop x)))
+		 ((and (pair? (cdr x)) (symbol? (cadr x))) (x:when-loop x))
+		 (else x)))
 	  (else x)))))
+;; a loop without result : (let L (...) (if test (begin e ... (L step ...)))) -> (let L (...) (when test e ... (L step ...))) ;
+;; s7 has an instruction for this shape of loop (check_tc_when in s7.c) , not for the first one : about twice as fast
+(define (x:when-loop x)
+  (let* ((e (and (= (length x) 4) (cadddr x)))
+	 (turn (and (pair? e) (eq? (car e) 'if) (= (length e) 3) (pair? (caddr e)) (caddr e)))
+	 (forms (and turn (proper-list? turn)
+		     (case (car turn)
+		       ((begin) (cdr turn))
+		       ((let) (and (null? (cadr turn)) (cddr turn))) ; (let () e ...)
+		       (else #f)))))
+    (if (and (pair? forms) (pair? (cdr forms))
+	     (let ((last (list-ref forms (- (length forms) 1)))) (and (pair? last) (eq? (car last) (cadr x))))
+	     (r7:every1 (lambda (f) (not (and (pair? f) (memq (car f) '(define define* define-macro begin))))) forms)) ; no definition
+	(list 'let (cadr x) (caddr x) (cons 'when (cons (cadr e) forms)))
+	x)))
 (define (x:direct-loop x) ; (let ((v e)) loop rest ...)
   (let* ((v (caar (cadr x))) (e (cadar (cadr x))) (loop (caddr x)) (rest (cdddr x)) (exit (x:loop-exit loop)))
     (if (and exit (eq? (caar exit) 'set!) (eq? (cadar exit) v) (= (x:occurs v loop) 2) ; the first value , the exit
