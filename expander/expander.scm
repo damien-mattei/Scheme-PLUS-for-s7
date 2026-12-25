@@ -115,6 +115,7 @@
 ;; variables have all different names here : no variable can hide another one)
 ;;  - the definitions of a body are written as nested let , as long as their value names neither the variable itself nor one
 ;;    defined later (a recursive procedure stays a definition) : 1.6 times faster in a loop
+;;  - (let () e ...) without definition is written (begin e ...)
 ;;  - (cond (test e ...) (else e ...)) is written (if test (begin e ...) (begin e ...))
 ;;  - (let* ((v e) ...) ...) , where no value uses a variable of the let* and all the values are without effect , is written with let
 ;;  - (let ((v e)) (f ... v ...)) , where v is used once and all is made of operations without effect : (f ... e ...)
@@ -147,6 +148,7 @@
 		 (else
 		  (let ((x (if (pair? (cdddr x)) (x:faster-body x 2) x)))
 		    (cond ((and (null? (cadr x)) (null? (cdddr x))) (caddr x)) ; (let () e)
+			  ((and (null? (cadr x)) (not (r7:any x:definition? (cddr x)))) (cons 'begin (cddr x))) ; 1.2 times faster in a loop
 			  ((and (pair? (cadr x)) (null? (cdadr x)) (null? (cdddr x))) (x:faster-call x))
 			  (else x))))))
 	  ((cond)
@@ -157,6 +159,7 @@
 (define (x:independent? bindings) ; of a let*
   (and (pair? bindings)
        (r7:every1 (lambda (b) (and (x:pure? (cadr b)) (not (r7:any (lambda (c) (x:occurs? (car c) (cadr b))) bindings)))) bindings)))
+(define (x:definition? f) (and (pair? f) (memq (car f) '(define define* define-macro begin)) #t))
 (define (x:begin forms) (if (null? (cdr forms)) (car forms) (cons 'begin forms)))
 (define (x:faster-call x) ; (let ((v e)) (f ... v ...))
   (let ((v (caar (cadr x))) (e (cadar (cadr x))) (call (caddr x)))
