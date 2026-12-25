@@ -116,6 +116,7 @@
 ;;  - the definitions of a body are written as nested let , as long as their value names neither the variable itself nor one
 ;;    defined later (a recursive procedure stays a definition) : 1.6 times faster in a loop
 ;;  - (cond (test e ...) (else e ...)) is written (if test (begin e ...) (begin e ...))
+;;  - (let* ((v e) ...) ...) , where no value uses a variable of the let* and all the values are without effect , is written with let
 ;;  - (let ((v e)) (f ... v ...)) , where v is used once and all is made of operations without effect : (f ... e ...)
 
 (define x:pure-operations
@@ -137,7 +138,9 @@
       x
       (let ((x (let loop ((l x)) (if (pair? l) (cons (x:faster (car l)) (loop (cdr l))) l))))
 	(case (car x)
-	  ((lambda define let*) (if (and (pair? (cdr x)) (pair? (cddr x)) (pair? (cdddr x))) (x:faster-body x 2) x))
+	  ((lambda define let*)
+	   (let ((x (if (and (pair? (cdr x)) (pair? (cddr x)) (pair? (cdddr x))) (x:faster-body x 2) x)))
+	     (if (and (eq? (car x) 'let*) (x:independent? (cadr x))) (cons 'let (cdr x)) x)))
 	  ((let)
 	   (cond ((not (and (pair? (cdr x)) (pair? (cddr x)))) x)
 		 ((and (symbol? (cadr x)) (not (null? (cadr x)))) (if (pair? (cdddr x)) (x:faster-body x 3) x))
@@ -151,6 +154,9 @@
 	       (list 'if (caadr x) (x:begin (cdadr x)) (x:begin (cdr (caddr x))))
 	       x))
 	  (else x)))))
+(define (x:independent? bindings) ; of a let*
+  (and (pair? bindings)
+       (r7:every1 (lambda (b) (and (x:pure? (cadr b)) (not (r7:any (lambda (c) (x:occurs? (car c) (cadr b))) bindings)))) bindings)))
 (define (x:begin forms) (if (null? (cdr forms)) (car forms) (cons 'begin forms)))
 (define (x:faster-call x) ; (let ((v e)) (f ... v ...))
   (let ((v (caar (cadr x))) (e (cadar (cadr x))) (call (caddr x)))
@@ -184,7 +190,8 @@
 ;; variables , and the other one calls the loop in tail positions.
 ;;  - x:dead-stores : an assignment of the exit to a variable that is not used any more is taken away ;
 ;;  - x:direct-loops : the exit gives the value of its only variable ; (if (not c) a b) is written (if c b a) ;
-;;  - x:when-loop : a loop without result is written with when
+;;  - x:when-loop : a loop without result is written with when ;
+;;  - x:stores-outside : the only assignment of the exit , when it is still there , is written around the loop
 
 (define (x:loop-exit x) ; (exit . other branch) of a loop , or #f
   (and (pair? x) (eq? (car x) 'let) (pair? (cdr x)) (symbol? (cadr x)) (not (null? (cadr x))) (= (length x) 4)
@@ -297,7 +304,20 @@
 	  (begin (if (and (eq? (car x) 'set!) (pair? (cdr x)) (symbol? (cadr x))) (hash-table-set! t (cadr x) #t))
 		 (let loop ((l x)) (if (pair? l) (begin (walk (car l)) (loop (cdr l))))))))
     t))
-(define (x:loops x) (let ((assigned (x:assigned x))) (x:direct-loops (if (> (hash-table-entries assigned) 0) (x:dead-stores x assigned) x) assigned)))
+;; (let L (...) (if test (L ...) (set! v e))) -> (set! v (let L (...) (if test (L ...) e))) : with an assignment inside , s7 has no
+;; instruction for the loop , and analyses its body again each time the loop is entered (op_unknown_na in s7.c)
+(define (x:stores-outside x)
+  (if (or (not (pair? x)) (eq? (car x) 'quote))
+      x
+      (let* ((x (let loop ((l x)) (if (pair? l) (cons (x:stores-outside (car l)) (loop (cdr l))) l))) (exit (x:loop-exit x)))
+	(if (and exit (eq? (caar exit) 'set!))
+	    (list 'set! (cadar exit) (x:with-exit x (car exit) (caddar exit)))
+	    x))))
+(define (x:loops x)
+  (let ((assigned (x:assigned x)))
+    (if (> (hash-table-entries assigned) 0)
+	(x:stores-outside (x:direct-loops (x:dead-stores x assigned) assigned))
+	(x:direct-loops x assigned))))
 
 
 ;; ---------- the names of the local variables in the code given
